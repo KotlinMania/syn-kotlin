@@ -215,14 +215,22 @@ internal fun stmtExpr(input: ParseStream): SynResult<Stmt.ExprStmt> {
 internal fun stmtMac(input: ParseStream): SynResult<Stmt.MacroStmt> {
     val pathResult = PathParse.parse(input)
     if (pathResult.isFailure) return pathResult.let { SynResult.failure((it as SynResult.Failure).error) }
+    return stmtMac(input, mutableListOf(), pathResult.getOrThrow())
+}
+
+internal fun stmtMac(
+    input: ParseStream,
+    attrs: List<Attribute>,
+    path: Path,
+): SynResult<Stmt.MacroStmt> {
     val bangResult = NotParse.parse(input)
     if (bangResult.isFailure) return bangResult.let { SynResult.failure((it as SynResult.Failure).error) }
     val delimResult = parseDelimiter(input)
     if (delimResult.isFailure) return delimResult.let { SynResult.failure((it as SynResult.Failure).error) }
-    var (delim, tokens) = delimResult.getOrThrow()
-    val mac = Macro(pathResult.getOrThrow(), bangResult.getOrThrow(), delim, tokens)
+    val (delim, tokens) = delimResult.getOrThrow()
+    val mac = Macro(path, bangResult.getOrThrow(), delim, tokens)
     val semi = if (input.peek(SemiPeek)) SemiParse.parse(input).getOrThrow() else null
-    return SynResult.success(Stmt.MacroStmt(mutableListOf(), mac, semi))
+    return SynResult.success(Stmt.MacroStmt(attrs, mac, semi))
 }
 
 public object BlockParse {
