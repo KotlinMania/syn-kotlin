@@ -2,14 +2,15 @@
 package io.github.kotlinmania.syn
 
 import io.github.kotlinmania.procmacro2.Ident
+import io.github.kotlinmania.rustlang.core.char.RustChar
 import io.github.kotlinmania.syn.token.Crate
 import io.github.kotlinmania.syn.token.Extern
 import io.github.kotlinmania.syn.token.SelfType
 import io.github.kotlinmania.syn.token.SelfValue
 import io.github.kotlinmania.syn.token.Super
 import io.github.kotlinmania.syn.token.Underscore
-import io.github.kotlinmania.unicodeident.isXidContinueCodePoint
-import io.github.kotlinmania.unicodeident.isXidStartCodePoint
+import io.github.kotlinmania.unicodeident.isXidContinue
+import io.github.kotlinmania.unicodeident.isXidStart
 
 public fun Ident.copy(): Ident = cloneToken()
 
@@ -58,7 +59,8 @@ internal fun xidOk(symbol: String): Boolean {
         firstCodePoint = firstChar.code
         pos = 1
     }
-    if (!(firstCodePoint == '_'.code || isXidStartCodePoint(firstCodePoint))) {
+    val firstScalar = RustChar.fromU32(firstCodePoint.toUInt()) ?: return false
+    if (!(firstCodePoint == '_'.code || isXidStart(firstScalar))) {
         return false
     }
     while (pos < symbol.length) {
@@ -73,7 +75,8 @@ internal fun xidOk(symbol: String): Boolean {
             codePoint = ch.code
             pos += 1
         }
-        if (!isXidContinueCodePoint(codePoint)) {
+        val scalar = RustChar.fromU32(codePoint.toUInt()) ?: return false
+        if (!isXidContinue(scalar)) {
             return false
         }
     }

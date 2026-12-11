@@ -2912,6 +2912,25 @@ internal fun parseStmtFull(input: ParseStream): SynResult<Stmt> {
     // attribute parsing, so we reset to the fork point for the item path.
     val begin = input.fork()
     val stmtAttrs = parseOuterAttributes(input).getOrElse { return SynResult.failure(it) }
+
+    // Brace-style macros terminate statements unless followed by `.` (not `..`) or `?`;
+    // paren and bracket macros get parsed as expression statements.
+    // Mirrors upstream `syn/src/stmt.rs` (`parse_stmt`).
+    val ahead = input.fork()
+    val modPathResult = parseModStylePath(ahead)
+    if (modPathResult.isSuccess && ahead.peek(NotPeek)) {
+        if (ahead.peek2(IdentPeek) || ahead.peek2(TryPeek)) {
+            // Item macro (e.g. `macro_rules! foo { ... }`, `foo! bar { ... }`):
+            // fall through to `peekItemStatement` / `ItemParse`.
+        } else if (
+            ahead.peek2(BracePeek) &&
+            !((ahead.peek3(DotPeek) && !ahead.peek3(DotDotPeek)) || ahead.peek3(QuestionPeek))
+        ) {
+            input.advanceTo(ahead)
+            return stmtMac(input, stmtAttrs, modPathResult.getOrThrow())
+        }
+    }
+
     if (input.peek(LetPeek) && !startsWithNoneGroup(input)) {
         val letToken = LetParse.parse(input).getOrThrow()
         var pat = parsePatFull(input).getOrElse { return SynResult.failure(it) }
